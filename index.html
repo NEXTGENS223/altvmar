@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALTVMAR — Sistema CTG </title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --black: #060404;
+    --deep: #0e0808;
+    --sand: #cc1a1a;
+    --sand-light: #ff2e2e;
+    --teal: #7a1a1a;
+    --teal-glow: #e03030;
+    --coral: #ff5533;
+    --white: #f0eded;
+    --dim: #6b5f5f;
+    --error: #ff6060;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* ── CANVAS BACKGROUND ── */
+  #bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── GRAIN OVERLAY ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.35;
+  }
+
+  /* ── WRAPPER ── */
+  .page {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    text-align: center;
+  }
+
+  #lock-screen {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.2rem 2rem;
+    background: linear-gradient(to bottom, rgba(5,5,7,0.9) 0%, transparent 100%);
+  }
+
+  .topbar-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    letter-spacing: 0.15em;
+    color: var(--sand);
+    text-shadow: 0 0 20px rgba(200,20,20,0.4);
+  }
+
+  .topbar-tag {
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    text-align: center;
+    margin-bottom: 3rem;
+    animation: fadeUp 1s ease both;
+  }
+
+  .hero-eyebrow {
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    color: var(--teal-glow);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.2s both;
+  }
+
+  .hero-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(4.5rem, 18vw, 9rem);
+    line-height: 0.9;
+    letter-spacing: 0.05em;
+    color: var(--white);
+    position: relative;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.4s both;
+  }
+
+  .hero-title span {
+    display: block;
+    background: linear-gradient(135deg, var(--sand-light), var(--sand), var(--coral));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(0.7rem, 2.5vw, 0.85rem);
+    letter-spacing: 0.35em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-top: 1.2rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.6s both;
+  }
+
+  /* ── DIVIDER LINE ── */
+  .divider {
+    width: 1px;
+    height: 3rem;
+    background: linear-gradient(to bottom, transparent, var(--sand), transparent);
+    margin: 0 auto 3rem;
+    opacity: 0;
+    animation: fadeIn 1s ease 0.8s both;
+  }
+
+  /* ── CODE PANEL ── */
+  .code-panel {
+    width: 100%;
+    max-width: 100%;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 1s both;
+  }
+
+  .code-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.4em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .code-label::before, .code-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--dim));
+  }
+  .code-label::after { background: linear-gradient(to left, transparent, var(--dim)); }
+
+  .input-wrapper {
+    position: relative;
+    display: flex;
+    gap: 0;
+    border: 1px solid rgba(200,20,20,0.25);
+    background: rgba(14,8,8,0.8);
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .input-wrapper:focus-within {
+    border-color: rgba(200,20,20,0.7);
+    box-shadow: 0 0 30px rgba(200,20,20,0.12), inset 0 0 20px rgba(200,20,20,0.04);
+  }
+
+  .input-wrapper.error {
+    border-color: var(--error);
+    box-shadow: 0 0 30px rgba(232,64,64,0.15);
+    animation: shake 0.4s ease;
+  }
+
+  .input-wrapper.success {
+    border-color: var(--teal-glow);
+    box-shadow: 0 0 40px rgba(200,20,20,0.3);
+  }
+
+  #code-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem;
+    letter-spacing: 0.2em;
+    color: var(--white);
+    text-transform: uppercase;
+    caret-color: var(--sand);
+  }
+
+  #code-input::placeholder {
+    color: rgba(107,80,80,0.5);
+    font-size: 1.1rem;
+  }
+
+  .submit-btn {
+    background: var(--sand);
+    border: none;
+    padding: 0 1.6rem;
+    cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 0.25em;
+    color: var(--black);
+    text-transform: uppercase;
+    transition: background 0.2s ease, transform 0.1s ease;
+    white-space: nowrap;
+  }
+
+  .submit-btn:hover { background: var(--sand-light); }
+  .submit-btn:active { transform: scale(0.97); }
+
+  .msg {
+    margin-top: 0.8rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    min-height: 1.2rem;
+    text-align: center;
+    transition: all 0.3s ease;
+  }
+
+  .msg.error-msg { color: var(--error); }
+  .msg.hint-msg { color: var(--dim); }
+
+  /* ── HINT CODES ── */
+  .hint-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+    align-items: center;
+    margin-top: 2.5rem;
+    width: 100%;
+    opacity: 0;
+    animation: fadeIn 1s ease 1.4s both;
+  }
+
+  .hint-tag {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    border: 1px solid rgba(107,102,96,0.25);
+    padding: 0.35rem 0.7rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-transform: uppercase;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .hint-tag:hover {
+    color: var(--sand);
+    border-color: rgba(200,20,20,0.4);
+    background: rgba(200,20,20,0.05);
+  }
+
+  /* ── UNLOCKED SCREEN ── */
+  #unlocked {
+    display: none;
+    width: 100%;
+    max-width: 520px;
+    text-align: center;
+    animation: fadeUp 0.8s ease both;
+  }
+
+  .unlock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.4em;
+    color: var(--teal-glow);
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+    padding: 0.4rem 1rem;
+    border: 1px solid rgba(200,20,20,0.3);
+    background: rgba(200,20,20,0.06);
+  }
+
+  .unlock-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--teal-glow);
+    border-radius: 50%;
+    animation: pulse 1.5s ease infinite;
+  }
+
+  .unlock-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 8vw, 3.2rem);
+    letter-spacing: 0.08em;
+    color: var(--white);
+    margin-bottom: 0.5rem;
+  }
+
+  .unlock-artist {
+    font-size: 0.7rem;
+    letter-spacing: 0.5em;
+    color: var(--sand);
+    text-transform: uppercase;
+    margin-bottom: 2.5rem;
+  }
+
+  /* ── WAVEFORM PLAYER ── */
+  .player-container {
+    background: rgba(14,6,6,0.9);
+    border: 1px solid rgba(200,20,20,0.2);
+    padding: 1.8rem;
+    margin-bottom: 2.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .player-container::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--sand), transparent);
+  }
+
+  .player-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.4rem;
+  }
+
+  .player-track-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem;
+    letter-spacing: 0.1em;
+    color: var(--white);
+  }
+
+  .player-duration {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+  }
+
+  /* WAVEFORM */
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 50px;
+    margin-bottom: 1.2rem;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .waveform-bar {
+    flex: 1;
+    background: rgba(200,20,20,0.2);
+    border-radius: 1px;
+    transition: background 0.1s ease;
+    min-width: 2px;
+  }
+
+  .waveform-bar.played {
+    background: var(--sand);
+  }
+
+  .waveform-bar.active {
+    background: var(--sand-light);
+    animation: barPulse 0.4s ease infinite;
+  }
+
+  .player-controls {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+  }
+
+  .play-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--sand);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .play-btn:hover {
+    background: var(--sand-light);
+    transform: scale(1.05);
+    box-shadow: 0 0 20px rgba(200,20,20,0.35);
+  }
+
+  .play-btn svg { fill: var(--black); }
+
+  .time-display {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--dim);
+    flex: 1;
+    text-align: right;
+  }
+
+  .preview-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: rgba(200,40,40,0.8);
+    text-transform: uppercase;
+    text-align: center;
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid rgba(107,102,96,0.15);
+  }
+
+  /* ── PRESAVE BUTTONS ── */
+  .presave-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.4em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .presave-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .presave-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid rgba(200,20,20,0.3);
+    background: rgba(200,20,20,0.04);
+    color: var(--white);
+    text-decoration: none;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    transition: all 0.25s ease;
+    cursor: pointer;
+  }
+
+  .presave-btn:hover {
+    background: rgba(200,20,20,0.1);
+    border-color: var(--sand);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(200,20,20,0.15);
+  }
+
+  .presave-btn svg { width: 16px; height: 16px; }
+
+  .presave-btn.spotify svg { fill: #1DB954; }
+  .presave-btn.apple svg { fill: #fc3c44; }
+
+  .share-row {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    justify-content: center;
+  }
+
+  .share-text {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  .share-btn {
+    width: 32px; height: 32px;
+    border: 1px solid rgba(107,102,96,0.3);
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    color: var(--dim);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+  }
+
+  .share-btn:hover {
+    border-color: var(--sand);
+    color: var(--sand);
+  }
+
+  /* ── FOOTER ── */
+  .footer {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    z-index: 10;
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(to top, rgba(6,4,4,0.9) 0%, transparent 100%);
+  }
+
+  .footer-coord {
+    font-size: 0.55rem;
+    letter-spacing: 0.25em;
+    color: var(--dim);
+    opacity: 0.6;
+  }
+
+  .footer-release {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-transform: uppercase;
+    opacity: 0.6;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  @keyframes barPulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.5; }
+  }
+
+  @keyframes scanline {
+    0%   { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+
+  /* ── SCANLINE EFFECT ── */
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(to right, transparent, rgba(200,169,110,0.05), transparent);
+    z-index: 3;
+    pointer-events: none;
+    animation: scanline 6s linear infinite;
+  }
+
+  /* ── UNLOCK PARTICLE ── */
+  .particle-burst {
+    position: fixed;
+    pointer-events: none;
+    z-index: 200;
+  }
+
+  .particle-burst span {
+    position: absolute;
+    width: 4px; height: 4px;
+    background: var(--sand);
+    border-radius: 50%;
+    animation: burst 1s ease forwards;
+  }
+
+  @keyframes burst {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 480px) {
+    .topbar { padding: 1rem 1.2rem; }
+    .presave-grid { grid-template-columns: 1fr; }
+    .footer { display: none; }
+    .hint-tags { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="scanline"></div>
+
+<div class="topbar">
+<div class="topbar-logo" onclick="location.reload()" style="cursor: pointer;">ALTVMAR</div>
+  <div class="topbar-tag">2026 · CAMPAÑA SECRETA</div>
+</div>
+
+<main class="page">
+
+  <!-- LOCK SCREEN -->
+  <div id="lock-screen">
+    <div class="hero">
+      <div class="hero-eyebrow">ACCESO RESTRINGIDO</div>
+      <div class="hero-title">
+        SISTEMA<br><span>CTG</span>
+      </div>
+      <div class="hero-subtitle">Próximamente · Encuentra el código · Desbloquea</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="code-panel">
+      <div class="code-label">Ingresa tu código</div>
+      <div class="input-wrapper" id="input-wrapper">
+        <input
+          type="text"
+          id="code-input"
+          placeholder="_ _ _ _ _ _ _ _"
+          maxlength="12"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+        />
+        <button class="submit-btn" onclick="validateCode()">ENTRAR</button>
+      </div>
+      <div class="msg hint-msg" id="msg-display">Los códigos se esconden en la ciudad y las redes</div>
+    </div>
+
+  </div>
+
+  <!-- UNLOCKED SCREEN -->
+  <div id="unlocked">
+    <div class="unlock-badge">Contenido desbloqueado</div>
+    <div class="unlock-title"> Sistema CTG</div>
+    <div class="unlock-artist">ALTVMAR · 2026</div>
+
+    <div class="player-container">
+      <div class="player-header">
+        <div class="player-track-name">Sistema CTG</div>
+        <div class="player-duration">Preview — :16</div>
+      </div>
+
+      <div class="waveform" id="waveform" onclick="seekWaveform(event)"></div>
+
+      <div class="player-controls">
+        <button class="play-btn" id="play-btn" onclick="togglePlay()">
+          <svg id="play-icon" viewBox="0 0 24 24" width="18" height="18">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+        </button>
+        <div class="time-display">
+          <span id="current-time">0:00</span> / <span id="total-time">0:16</span>
+        </div>
+      </div>
+
+      <div class="preview-label">⟡ Preview exclusivo · 16 segundos · Lanzamiento próximo</div>
+    </div>
+
+    <div class="presave-label">Pre-guarda antes del lanzamiento</div>
+    <div class="presave-grid">
+      <a href="https://spotify.com" target="_blank" class="presave-btn spotify">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+        </svg>
+        Spotify
+      </a>
+      <a href="https://music.apple.com" target="_blank" class="presave-btn apple">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M23.994 6.124a9.23 9.23 0 00-.24-2.19c-.317-1.31-1.062-2.31-2.18-3.043a5.022 5.022 0 00-1.877-.726 10.496 10.496 0 00-1.564-.15c-.04-.003-.083-.01-.124-.013H5.986c-.152.01-.303.017-.455.026C4.786.07 4.043.15 3.34.428 2.004.958 1.04 1.88.475 3.208a5.485 5.485 0 00-.36 1.548c-.062.625-.068 1.252-.066 1.879v9.515c.003.39.006.78.045 1.17.18 1.884 1.186 3.16 2.903 3.836.685.268 1.403.376 2.132.406.332.015.665.02.998.02h9.93c.332 0 .665-.006.997-.02.727-.03 1.446-.138 2.13-.406 1.724-.677 2.73-1.964 2.898-3.836.04-.384.04-.77.043-1.157V8.97c0-1.046.006-2.094-.003-3.14a22.02 22.02 0 00-.128-1.706zm-4.137 10.985a3.085 3.085 0 01-.39 1.432c-.43.79-1.137 1.207-2.027 1.303-.174.018-.348.024-.523.024H7.083c-.176 0-.352-.006-.527-.024-.89-.096-1.597-.512-2.028-1.303a3.085 3.085 0 01-.389-1.432c-.02-.345-.02-.69-.02-1.036V9.015c0-.345 0-.69.02-1.036a3.085 3.085 0 01.39-1.432c.43-.79 1.138-1.207 2.028-1.303.175-.018.35-.024.526-.024H17.916c.176 0 .35.006.524.024.89.096 1.597.512 2.027 1.303.218.407.353.852.39 1.432.02.345.02.69.02 1.036v6.024c0 .346 0 .692-.02 1.036zm-5.52-7.23l-3.17-1.83a.9.9 0 00-1.358.772v3.664a.9.9 0 001.358.772l3.17-1.832a.9.9 0 000-1.546z"/>
+        </svg>
+        Apple Music
+      </a>
+    </div>
+
+    <div class="share-row">
+      <span class="share-text">Comparte el secreto</span>
+      <button class="share-btn" onclick="shareIG()">IG</button>
+      <button class="share-btn" onclick="shareTW()">X</button>
+      <button class="share-btn" onclick="copyLink()">↗</button>
+    </div>
+  </div>
+
+</main>
+
+<div class="footer">
+  <div class="footer-coord">10°25'N · 75°32'O · CARTAGENA</div>
+  <div class="footer-release">MMXXVI · ALTVMAR</div>
+</div>
+
+<script>
+/* ────────────────────────────────────────────────
+   BACKGROUND CANVAS — City at Night + Stars
+──────────────────────────────────────────────── */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, stars = [], walls = [];
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  buildScene();
+}
+
+function buildScene() {
+  stars = Array.from({length: 80}, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H * 0.55,
+    r: Math.random() * 1.2 + 0.2,
+    a: Math.random(),
+    s: Math.random() * 0.005 + 0.002
+  }));
+
+  walls = [];
+  // Silhouette of colonial walls/buildings
+  const silhouette = [
+    [0,0.75], [0.05,0.68], [0.08,0.68], [0.08,0.62],[0.10,0.62],[0.10,0.68],
+    [0.14,0.68],[0.14,0.60],[0.17,0.55],[0.20,0.60],[0.20,0.68],
+    [0.25,0.68],[0.25,0.64],[0.28,0.60],[0.28,0.58],[0.30,0.56],[0.32,0.58],[0.32,0.64],
+    [0.36,0.64],[0.36,0.70],[0.42,0.70],[0.42,0.63],[0.45,0.58],[0.48,0.63],
+    [0.48,0.70],[0.52,0.70],[0.52,0.65],[0.55,0.65],[0.55,0.72],
+    [0.60,0.72],[0.60,0.63],[0.63,0.58],[0.66,0.53],[0.69,0.58],[0.69,0.63],
+    [0.73,0.63],[0.73,0.68],[0.78,0.68],[0.78,0.62],[0.82,0.57],[0.85,0.62],
+    [0.85,0.68],[0.90,0.68],[0.90,0.72],[0.95,0.72],[0.95,0.75],[1,0.75],[1,1],[0,1]
+  ];
+  walls = silhouette.map(([px,py]) => [px*W, py*H]);
+}
+
+function drawFrame(t) {
+  ctx.clearRect(0,0,W,H);
+
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0,0,0,H*0.75);
+  sky.addColorStop(0, '#060404');
+  sky.addColorStop(0.5, '#0e0606');
+  sky.addColorStop(1, '#140808');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0,0,W,H);
+
+  // Atmospheric glow — sea horizon
+  const glow = ctx.createRadialGradient(W*0.5, H*0.72, 0, W*0.5, H*0.72, W*0.6);
+  glow.addColorStop(0, 'rgba(180,20,20,0.07)');
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0,0,W,H);
+
+  // Stars
+  stars.forEach(s => {
+    s.a += s.s;
+    const alpha = 0.2 + 0.6 * Math.abs(Math.sin(s.a));
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(220,60,60,${alpha * 0.6})`;
+    ctx.fill();
+  });
+
+  // Moon glow
+  const moon = ctx.createRadialGradient(W*0.8, H*0.1, 0, W*0.8, H*0.1, 80);
+  moon.addColorStop(0, 'rgba(200,50,50,0.09)');
+  moon.addColorStop(1, 'transparent');
+  ctx.fillStyle = moon;
+  ctx.fillRect(0,0,W,H);
+
+  // City silhouette
+  if (walls.length) {
+    ctx.beginPath();
+    ctx.moveTo(walls[0][0], walls[0][1]);
+    walls.forEach(([x,y]) => ctx.lineTo(x,y));
+    ctx.closePath();
+    const cityGrad = ctx.createLinearGradient(0, H*0.55, 0, H);
+    cityGrad.addColorStop(0, 'rgba(14,6,6,0.95)');
+    cityGrad.addColorStop(1, 'rgba(6,4,4,1)');
+    ctx.fillStyle = cityGrad;
+    ctx.fill();
+
+    // Wall edge glow
+    ctx.beginPath();
+    ctx.moveTo(walls[0][0], walls[0][1]);
+    for (let i=1; i<walls.length-4; i++) ctx.lineTo(walls[i][0], walls[i][1]);
+    ctx.strokeStyle = 'rgba(200,40,40,0.08)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Subtle vignette
+  const vig = ctx.createRadialGradient(W/2, H/2, W*0.2, W/2, H/2, W*0.85);
+  vig.addColorStop(0, 'transparent');
+  vig.addColorStop(1, 'rgba(6,4,4,0.75)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0,0,W,H);
+
+  requestAnimationFrame(drawFrame);
+}
+
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(drawFrame);
+
+
+/* ────────────────────────────────────────────────
+   WAVEFORM GENERATION
+──────────────────────────────────────────────── */
+const waveformEl = document.getElementById('waveform');
+const NUM_BARS = 60;
+
+function buildWaveform() {
+  waveformEl.innerHTML = '';
+  const heights = [];
+  for (let i = 0; i < NUM_BARS; i++) {
+    const h = 10 + Math.abs(Math.sin(i * 0.4) * 30 + Math.sin(i * 0.15) * 18 + (Math.random() * 8));
+    heights.push(Math.min(h, 48));
+    const bar = document.createElement('div');
+    bar.className = 'waveform-bar';
+    bar.style.height = heights[i] + 'px';
+    waveformEl.appendChild(bar);
+  }
+  return heights;
+}
+
+const waveHeights = buildWaveform();
+
+/* ────────────────────────────────────────────────
+   AUDIO REAL — Preview desde 1:40 (100s)
+──────────────────────────────────────────────── */
+const PREVIEW_START = 100;   // 1:40 en segundos
+const PREVIEW_END   = 116;   // 1:40 + 16 segundos
+const TOTAL_SECONDS = PREVIEW_END - PREVIEW_START; // 16s
+
+const audio = new Audio('Sistema CTG - Altvmar_MASTER.wav');
+audio.preload = 'auto';
+
+let isPlaying = false;
+let rafId = null;
+
+// Cuando el audio esté listo, posicionarlo en 1:40
+audio.addEventListener('loadedmetadata', () => {
+  audio.currentTime = PREVIEW_START;
+});
+
+// Si el usuario arrastra más allá del preview, detener
+audio.addEventListener('timeupdate', () => {
+  if (audio.currentTime >= PREVIEW_END) {
+    audio.pause();
+    audio.currentTime = PREVIEW_START;
+    isPlaying = false;
+    document.getElementById('play-icon').innerHTML = '<path d="M8 5v14l11-7z"/>';
+    updateWaveform();
+    updateTime();
+    cancelAnimationFrame(rafId);
+  } else {
+    updateWaveform();
+    updateTime();
+  }
+});
+
+function togglePlay() {
+  if (isPlaying) {
+    pausePlayer();
+  } else {
+    playPlayer();
+  }
+}
+
+function playPlayer() {
+  if (audio.currentTime >= PREVIEW_END || audio.currentTime < PREVIEW_START) {
+    audio.currentTime = PREVIEW_START;
+  }
+  audio.play().catch(() => {});
+  isPlaying = true;
+  document.getElementById('play-icon').innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+}
+
+function pausePlayer() {
+  audio.pause();
+  isPlaying = false;
+  document.getElementById('play-icon').innerHTML = '<path d="M8 5v14l11-7z"/>';
+  updateWaveform();
+}
+
+function updateWaveform() {
+  const bars = waveformEl.querySelectorAll('.waveform-bar');
+  const elapsed = Math.max(0, audio.currentTime - PREVIEW_START);
+  const progress = elapsed / TOTAL_SECONDS;
+  const activeIdx = Math.floor(progress * NUM_BARS);
+  bars.forEach((bar, i) => {
+    bar.classList.remove('played','active');
+    if (i < activeIdx) bar.classList.add('played');
+    else if (i === activeIdx && isPlaying) bar.classList.add('active');
+  });
+}
+
+function updateTime() {
+  const elapsed = Math.max(0, audio.currentTime - PREVIEW_START);
+  const s = Math.floor(Math.min(elapsed, TOTAL_SECONDS));
+  document.getElementById('current-time').textContent = `0:${String(s).padStart(2,'0')}`;
+}
+
+function seekWaveform(e) {
+  const rect = waveformEl.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  audio.currentTime = PREVIEW_START + ratio * TOTAL_SECONDS;
+  updateWaveform();
+  updateTime();
+}
+
+
+/* ────────────────────────────────────────────────
+   CODE VALIDATION
+──────────────────────────────────────────────── */
+const VALID_CODES = ['130010'];
+
+function validateCode() {
+  const input = document.getElementById('code-input');
+  const code = input.value.trim().toUpperCase();
+  const wrapper = document.getElementById('input-wrapper');
+  const msg = document.getElementById('msg-display');
+
+  wrapper.classList.remove('error','success');
+
+  if (!code) {
+    showError(wrapper, msg, 'Ingresa un código primero');
+    return;
+  }
+
+  if (VALID_CODES.includes(code)) {
+    wrapper.classList.add('success');
+    msg.className = 'msg';
+    msg.style.color = 'var(--teal-glow)';
+    msg.textContent = '✓ Código correcto — Acceso concedido';
+    burstParticles();
+    setTimeout(showUnlocked, 900);
+  } else {
+    showError(wrapper, msg, 'Código incorrecto · Sigue buscando...');
+  }
+}
+
+function showError(wrapper, msg, text) {
+  wrapper.classList.add('error');
+  msg.className = 'msg error-msg';
+  msg.textContent = text;
+  setTimeout(() => wrapper.classList.remove('error'), 500);
+}
+
+function fillCode(code) {
+  document.getElementById('code-input').value = code;
+  document.getElementById('code-input').focus();
+}
+
+function showUnlocked() {
+  document.getElementById('lock-screen').style.display = 'none';
+  document.getElementById('unlocked').style.display = 'block';
+  document.getElementById('unlocked').style.animation = 'fadeUp 0.8s ease both';
+}
+
+// Enter key support
+document.getElementById('code-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') validateCode();
+});
+
+/* ────────────────────────────────────────────────
+   PARTICLE BURST
+──────────────────────────────────────────────── */
+function burstParticles() {
+  const burst = document.createElement('div');
+  burst.className = 'particle-burst';
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight / 2;
+  burst.style.left = cx + 'px';
+  burst.style.top  = cy + 'px';
+  document.body.appendChild(burst);
+
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('span');
+    const angle = (i / 20) * Math.PI * 2;
+    const dist  = 60 + Math.random() * 80;
+    p.style.setProperty('--dx', Math.cos(angle)*dist + 'px');
+    p.style.setProperty('--dy', Math.sin(angle)*dist + 'px');
+    p.style.animationDelay = (Math.random() * 0.2) + 's';
+    burst.appendChild(p);
+  }
+  setTimeout(() => burst.remove(), 1200);
+}
+
+/* ────────────────────────────────────────────────
+   SHARE FUNCTIONS
+──────────────────────────────────────────────── */
+function shareIG() {
+  navigator.clipboard?.writeText('Encontré el código 🌊 #ALTVMAR #SistemaCTG');
+  showToast('Copiado para compartir en IG');
+}
+function shareTW() {
+  const text = encodeURIComponent('Acabo de desbloquear el preview de @altvmar 🌊 #SistemaCTG ¿Encontraste el código?');
+  window.open('https://twitter.com/intent/tweet?text=' + text, '_blank');
+}
+function copyLink() {
+  navigator.clipboard?.writeText(window.location.href);
+  showToast('¡Link copiado!');
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  Object.assign(t.style, {
+    position:'fixed', bottom:'80px', left:'50%', transform:'translateX(-50%)',
+    background:'rgba(200,169,110,0.15)', border:'1px solid rgba(200,169,110,0.4)',
+    color:'var(--sand)', padding:'0.6rem 1.4rem', fontSize:'0.6rem',
+    letterSpacing:'0.25em', textTransform:'uppercase', fontFamily:"'Space Mono',monospace",
+    zIndex:'999', backdropFilter:'blur(10px)',
+    animation:'fadeUp 0.3s ease both'
+  });
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+</script>
+</body>
+</html>
